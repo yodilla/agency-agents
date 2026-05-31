@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pear Timer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --pear-green: #7db83a;
+      --pear-yellow: #d4e84a;
+      --pear-light: #edf5c0;
+      --pear-dark: #4a7a1e;
+      --pear-brown: #6b3a1f;
+      --bg-top: #1a2e05;
+      --bg-bot: #0d1a02;
+      --text: #f0f7d4;
+      --accent: #b8dd3c;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 50% 0%, #2a4a0a 0%, var(--bg-bot) 70%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ── Floating pear particles ── */
+    .particle {
+      position: fixed;
+      opacity: 0;
+      animation: floatUp var(--dur) ease-in var(--delay) infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+    @keyframes floatUp {
+      0%   { transform: translateY(110vh) rotate(0deg) scale(0.6); opacity: 0; }
+      10%  { opacity: 0.18; }
+      90%  { opacity: 0.12; }
+      100% { transform: translateY(-10vh) rotate(360deg) scale(1); opacity: 0; }
+    }
+
+    /* ── Card ── */
+    .card {
+      position: relative;
+      z-index: 10;
+      background: rgba(10, 22, 2, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(125, 184, 58, 0.25);
+      border-radius: 2.5rem;
+      padding: 3rem 3.5rem 2.5rem;
+      width: min(480px, 94vw);
+      box-shadow:
+        0 0 0 1px rgba(180, 220, 60, 0.08),
+        0 24px 80px rgba(0,0,0,0.7),
+        inset 0 1px 0 rgba(210, 240, 80, 0.12);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.6rem;
+    }
+
+    /* ── Big pear SVG ── */
+    .pear-wrap {
+      position: relative;
+      width: 160px;
+      height: 190px;
+      filter: drop-shadow(0 8px 32px rgba(100, 200, 20, 0.35));
+      animation: pearBob 4s ease-in-out infinite;
+    }
+    @keyframes pearBob {
+      0%, 100% { transform: translateY(0) rotate(-1deg); }
+      50%       { transform: translateY(-8px) rotate(1deg); }
+    }
+    .pear-wrap svg { width: 100%; height: 100%; }
+
+    /* ── Title ── */
+    h1 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: var(--pear-green);
+      text-shadow: 0 0 20px rgba(125,184,58,0.6);
+    }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      gap: 0.4rem;
+      background: rgba(255,255,255,0.05);
+      border-radius: 2rem;
+      padding: 0.3rem;
+    }
+    .tab {
+      padding: 0.35rem 1.1rem;
+      border-radius: 1.6rem;
+      border: none;
+      background: transparent;
+      color: rgba(210,240,80,0.5);
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: all 0.25s;
+    }
+    .tab.active {
+      background: var(--pear-dark);
+      color: var(--pear-yellow);
+      box-shadow: 0 2px 12px rgba(74,122,30,0.6);
+    }
+
+    /* ── Clock ring ── */
+    .ring-wrap {
+      position: relative;
+      width: 220px;
+      height: 220px;
+    }
+    .ring-svg { transform: rotate(-90deg); }
+    .ring-track { stroke: rgba(125,184,58,0.12); }
+    .ring-fill {
+      stroke: var(--accent);
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 8px rgba(184,221,60,0.7));
+      transition: stroke-dashoffset 0.4s cubic-bezier(.4,0,.2,1);
+    }
+    .ring-fill.urgent { stroke: #ff6b4a; filter: drop-shadow(0 0 10px rgba(255,100,60,0.8)); }
+
+    .time-display {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.15rem;
+    }
+    .time-num {
+      font-size: 3.2rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      text-shadow: 0 0 30px rgba(180,220,60,0.35);
+      line-height: 1;
+    }
+    .time-ms {
+      font-size: 1.1rem;
+      font-weight: 500;
+      color: var(--pear-green);
+      font-variant-numeric: tabular-nums;
+      min-height: 1.4em;
+    }
+
+    /* ── Input row (countdown) ── */
+    .input-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .time-field {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+    }
+    .time-field label { font-size: 0.68rem; letter-spacing: 0.12em; color: rgba(210,240,80,0.4); text-transform: uppercase; }
+    .time-field input {
+      width: 64px;
+      text-align: center;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(125,184,58,0.2);
+      border-radius: 0.6rem;
+      color: var(--text);
+      font-size: 1.5rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 0.3rem 0.2rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .time-field input:focus { border-color: var(--pear-green); }
+    .sep { font-size: 1.8rem; font-weight: 700; color: var(--pear-green); padding-bottom: 1.1rem; }
+
+    /* ── Controls ── */
+    .controls { display: flex; gap: 0.8rem; align-items: center; }
+
+    .btn {
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn:active { transform: scale(0.93); }
+
+    .btn-main {
+      width: 64px; height: 64px;
+      background: linear-gradient(135deg, var(--pear-dark), var(--pear-green));
+      box-shadow: 0 4px 24px rgba(74,122,30,0.6), inset 0 1px 0 rgba(255,255,255,0.2);
+      color: #fff;
+    }
+    .btn-main:hover { box-shadow: 0 6px 32px rgba(74,122,30,0.9), inset 0 1px 0 rgba(255,255,255,0.2); }
+
+    .btn-sm {
+      width: 44px; height: 44px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(125,184,58,0.2);
+      color: var(--pear-yellow);
+    }
+    .btn-sm:hover { background: rgba(125,184,58,0.15); }
+
+    .btn svg { pointer-events: none; }
+
+    /* ── Laps ── */
+    .laps {
+      width: 100%;
+      max-height: 130px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--pear-dark) transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    .lap-item {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: rgba(210,240,80,0.55);
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.4rem;
+      background: rgba(255,255,255,0.03);
+      animation: lapIn 0.2s ease;
+    }
+    .lap-item:first-child { color: var(--accent); background: rgba(125,184,58,0.08); }
+    @keyframes lapIn { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+
+    /* ── Done flash ── */
+    @keyframes donePulse {
+      0%,100% { box-shadow: 0 0 0 1px rgba(180,220,60,0.08), 0 24px 80px rgba(0,0,0,.7), inset 0 1px 0 rgba(210,240,80,.12); }
+      50%      { box-shadow: 0 0 0 4px rgba(180,220,60,0.5), 0 24px 80px rgba(0,0,0,.7), 0 0 60px rgba(180,220,60,0.3); }
+    }
+    .card.done { animation: donePulse 0.6s ease 3; }
+  </style>
+</head>
+<body>
+
+<!-- Floating pear particles -->
+<script>
+  const PARTICLE_COUNT = 14;
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const el = document.createElement('div');
+    el.className = 'particle';
+    const s = 18 + Math.random() * 36;
+    el.style.cssText = `left:${Math.random()*100}vw;width:${s}px;height:${s*1.2}px;--dur:${7+Math.random()*10}s;--delay:${Math.random()*12}s`;
+    el.innerHTML = `<svg viewBox="0 0 60 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="30" cy="46" rx="22" ry="26" fill="rgba(125,184,58,0.55)"/>
+      <ellipse cx="30" cy="26" rx="13" ry="15" fill="rgba(180,220,60,0.55)"/>
+      <path d="M30 11 Q34 4 38 2" stroke="rgba(107,58,31,0.7)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    </svg>`;
+    document.body.appendChild(el);
+  }
+</script>
+
+<div class="card" id="card">
+
+  <!-- Pear SVG -->
+  <div class="pear-wrap">
+    <svg viewBox="0 0 160 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="bodyGrad" cx="38%" cy="38%" r="62%">
+          <stop offset="0%"  stop-color="#d4e84a"/>
+          <stop offset="55%" stop-color="#7db83a"/>
+          <stop offset="100%" stop-color="#3a6a10"/>
+        </radialGradient>
+        <radialGradient id="topGrad" cx="42%" cy="35%" r="60%">
+          <stop offset="0%"  stop-color="#d4e84a"/>
+          <stop offset="60%" stop-color="#8dc836"/>
+          <stop offset="100%" stop-color="#4a7a1e"/>
+        </radialGradient>
+        <radialGradient id="shineGrad" cx="30%" cy="25%" r="55%">
+          <stop offset="0%"  stop-color="rgba(255,255,255,0.55)"/>
+          <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+        </radialGradient>
+        <filter id="softShadow">
+          <feDropShadow dx="3" dy="6" stdDeviation="8" flood-color="rgba(0,80,0,0.45)"/>
+        </filter>
+      </defs>
+
+      <!-- body -->
+      <ellipse cx="80" cy="122" rx="60" ry="65" fill="url(#bodyGrad)" filter="url(#softShadow)"/>
+      <!-- top lobe -->
+      <ellipse cx="80" cy="68" rx="34" ry="40" fill="url(#topGrad)"/>
+      <!-- highlight body -->
+      <ellipse cx="57" cy="98" rx="22" ry="30" fill="url(#shineGrad)"/>
+      <!-- highlight top -->
+      <ellipse cx="66" cy="55" rx="12" ry="16" fill="rgba(255,255,255,0.28)"/>
+      <!-- subtle crease -->
+      <path d="M80 98 Q76 110 80 120" stroke="rgba(50,110,10,0.35)" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <!-- stem -->
+      <path d="M80 28 Q86 12 92 6" stroke="#6b3a1f" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+      <!-- leaf -->
+      <path d="M88 18 Q100 8 108 16 Q100 26 88 18Z" fill="#4a7a1e" opacity="0.85"/>
+      <path d="M88 18 Q98 16 108 16" stroke="rgba(80,160,20,0.5)" stroke-width="1.2" fill="none"/>
+    </svg>
+  </div>
+
+  <h1>Pear Timer</h1>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" id="tabStopwatch" onclick="setMode('stopwatch')">Секундомер</button>
+    <button class="tab" id="tabCountdown" onclick="setMode('countdown')">Таймер</button>
+  </div>
+
+  <!-- Countdown inputs -->
+  <div class="input-row" id="inputRow" style="display:none">
+    <div class="time-field">
+      <label>ч</label>
+      <input type="number" id="inpH" min="0" max="99" value="0" />
+    </div>
+    <span class="sep">:</span>
+    <div class="time-field">
+      <label>мин</label>
+      <input type="number" id="inpM" min="0" max="59" value="5" />
+    </div>
+    <span class="sep">:</span>
+    <div class="time-field">
+      <label>сек</label>
+      <input type="number" id="inpS" min="0" max="59" value="0" />
+    </div>
+  </div>
+
+  <!-- Ring -->
+  <div class="ring-wrap">
+    <svg class="ring-svg" width="220" height="220" viewBox="0 0 220 220">
+      <circle class="ring-track" cx="110" cy="110" r="96" stroke-width="10" fill="none"/>
+      <circle class="ring-fill" id="ringFill" cx="110" cy="110" r="96"
+        stroke-width="10" fill="none"
+        stroke-dasharray="603.19"
+        stroke-dashoffset="0"/>
+    </svg>
+    <div class="time-display">
+      <div class="time-num" id="timeNum">00:00:00</div>
+      <div class="time-ms" id="timeMs">.000</div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-sm" id="btnLap" title="Круг / Сброс" onclick="lapOrReset()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/>
+      </svg>
+    </button>
+
+    <button class="btn btn-main" id="btnStart" onclick="toggle()">
+      <!-- Play icon -->
+      <svg id="iconPlay" width="28" height="28" viewBox="0 0 24 24" fill="white">
+        <polygon points="5,3 19,12 5,21"/>
+      </svg>
+      <!-- Pause icon -->
+      <svg id="iconPause" width="28" height="28" viewBox="0 0 24 24" fill="white" style="display:none">
+        <rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>
+      </svg>
+    </button>
+
+    <button class="btn btn-sm" id="btnLapAdd" title="Отметить круг" onclick="addLap()" style="display:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>
+      </svg>
+    </button>
+
+    <button class="btn btn-sm" id="btnReset" title="Сброс" onclick="resetTimer()" style="display:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Laps list -->
+  <div class="laps" id="lapsList"></div>
+
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────
+  let mode       = 'stopwatch'; // 'stopwatch' | 'countdown'
+  let running    = false;
+  let startTs    = 0;
+  let accumulated= 0;
+  let targetMs   = 0;
+  let lapBase    = 0;
+  let laps       = [];
+  let rafId      = null;
+
+  const CIRCUM = 2 * Math.PI * 96; // 603.19
+
+  // ── DOM refs ───────────────────────────────────────────────
+  const timeNum   = document.getElementById('timeNum');
+  const timeMs    = document.getElementById('timeMs');
+  const ringFill  = document.getElementById('ringFill');
+  const lapsList  = document.getElementById('lapsList');
+  const card      = document.getElementById('card');
+  const inputRow  = document.getElementById('inputRow');
+  const btnLap    = document.getElementById('btnLap');
+  const btnLapAdd = document.getElementById('btnLapAdd');
+  const btnReset  = document.getElementById('btnReset');
+  const iconPlay  = document.getElementById('iconPlay');
+  const iconPause = document.getElementById('iconPause');
+
+  // ── Mode switch ────────────────────────────────────────────
+  function setMode(m) {
+    if (running) return;
+    mode = m;
+    resetTimer();
+    document.getElementById('tabStopwatch').classList.toggle('active', m === 'stopwatch');
+    document.getElementById('tabCountdown').classList.toggle('active', m === 'countdown');
+    inputRow.style.display = m === 'countdown' ? 'flex' : 'none';
+    btnLapAdd.style.display = m === 'stopwatch' ? 'none' : 'none'; // shown on run
+    timeMs.textContent = m === 'stopwatch' ? '.000' : '';
+    updateRing(0, 1);
+  }
+
+  // ── Format helpers ─────────────────────────────────────────
+  function pad(n, w=2) { return String(n).padStart(w, '0'); }
+
+  function fmtTime(ms) {
+    const abs = Math.abs(ms);
+    const h   = Math.floor(abs / 3600000);
+    const m   = Math.floor((abs % 3600000) / 60000);
+    const s   = Math.floor((abs % 60000)   / 1000);
+    const ms3 = abs % 1000;
+    return { h, m, s, ms3, neg: ms < 0 };
+  }
+
+  function fmtDisplay(ms) {
+    const {h, m, s, ms3, neg} = fmtTime(ms);
+    const sign = neg ? '-' : '';
+    const main = h > 0
+      ? `${sign}${pad(h)}:${pad(m)}:${pad(s)}`
+      : `${sign}${pad(m)}:${pad(s)}`;
+    return { main, ms3: `.${pad(ms3, 3)}` };
+  }
+
+  // ── Ring ───────────────────────────────────────────────────
+  function updateRing(elapsed, total) {
+    const ratio  = total > 0 ? Math.max(0, Math.min(1, elapsed / total)) : 0;
+    const offset = CIRCUM * (1 - ratio);
+    ringFill.style.strokeDashoffset = offset;
+    if (mode === 'countdown' && elapsed / total > 0.85) {
+      ringFill.classList.add('urgent');
+    } else {
+      ringFill.classList.remove('urgent');
+    }
+  }
+
+  // ── Render frame ───────────────────────────────────────────
+  function render() {
+    const now     = running ? Date.now() : (startTs || 0);
+    const rawMs   = running ? accumulated + (now - startTs) : accumulated;
+
+    if (mode === 'stopwatch') {
+      const { main, ms3 } = fmtDisplay(rawMs);
+      timeNum.textContent = main;
+      timeMs.textContent  = ms3;
+      updateRing(rawMs % 60000, 60000);
+    } else {
+      const remaining = Math.max(0, targetMs - rawMs);
+      const { main } = fmtDisplay(remaining);
+      timeNum.textContent = main;
+      timeMs.textContent  = '';
+      updateRing(rawMs, targetMs);
+      if (remaining === 0 && running) {
+        done();
+        return;
+      }
+    }
+
+    if (running) rafId = requestAnimationFrame(render);
+  }
+
+  // ── Toggle start/pause ─────────────────────────────────────
+  function toggle() {
+    if (mode === 'countdown' && !running && accumulated === 0) {
+      const h = parseInt(document.getElementById('inpH').value) || 0;
+      const m = parseInt(document.getElementById('inpM').value) || 0;
+      const s = parseInt(document.getElementById('inpS').value) || 0;
+      targetMs = (h * 3600 + m * 60 + s) * 1000;
+      if (targetMs === 0) return;
+    }
+
+    if (running) {
+      // pause
+      accumulated += Date.now() - startTs;
+      running = false;
+      cancelAnimationFrame(rafId);
+      iconPlay.style.display  = '';
+      iconPause.style.display = 'none';
+      btnLap.style.display    = '';
+      btnLapAdd.style.display = 'none';
+      btnReset.style.display  = '';
+      render();
+    } else {
+      // start
+      startTs = Date.now();
+      running = true;
+      lapBase = lapBase || 0;
+      iconPlay.style.display  = 'none';
+      iconPause.style.display = '';
+      btnLap.style.display    = 'none';
+      btnLapAdd.style.display = mode === 'stopwatch' ? '' : 'none';
+      btnReset.style.display  = 'none';
+      rafId = requestAnimationFrame(render);
+    }
+  }
+
+  // ── Lap or reset (left btn) ────────────────────────────────
+  function lapOrReset() {
+    if (!running) { resetTimer(); } else { addLap(); }
+  }
+
+  // ── Add lap (stopwatch only) ───────────────────────────────
+  function addLap() {
+    if (mode !== 'stopwatch') return;
+    const rawMs    = accumulated + (Date.now() - startTs);
+    const lapTime  = rawMs - lapBase;
+    lapBase        = rawMs;
+    laps.unshift({ n: laps.length + 1, t: lapTime, total: rawMs });
+    renderLaps();
+  }
+
+  // ── Render laps ────────────────────────────────────────────
+  function renderLaps() {
+    lapsList.innerHTML = laps.map((l, i) => {
+      const {main} = fmtDisplay(l.t);
+      const {main: tot} = fmtDisplay(l.total);
+      return `<div class="lap-item">
+        <span>Круг ${l.n}</span>
+        <span>${main}</span>
+        <span style="opacity:0.55">${tot}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // ── Reset ──────────────────────────────────────────────────
+  function resetTimer() {
+    cancelAnimationFrame(rafId);
+    running     = false;
+    accumulated = 0;
+    startTs     = 0;
+    lapBase     = 0;
+    laps        = [];
+    targetMs    = 0;
+    lapsList.innerHTML = '';
+    iconPlay.style.display  = '';
+    iconPause.style.display = 'none';
+    btnLap.style.display    = '';
+    btnLapAdd.style.display = 'none';
+    btnReset.style.display  = 'none';
+    ringFill.classList.remove('urgent');
+    updateRing(0, 1);
+    timeNum.textContent = mode === 'stopwatch' ? '00:00' : getCountdownDisplay();
+    timeMs.textContent  = mode === 'stopwatch' ? '.000' : '';
+  }
+
+  function getCountdownDisplay() {
+    const h = parseInt(document.getElementById('inpH')?.value) || 0;
+    const m = parseInt(document.getElementById('inpM')?.value) || 0;
+    const s = parseInt(document.getElementById('inpS')?.value) || 0;
+    const total = (h * 3600 + m * 60 + s) * 1000;
+    const { main } = fmtDisplay(total);
+    return main;
+  }
+
+  // ── Done ───────────────────────────────────────────────────
+  function done() {
+    running = false;
+    cancelAnimationFrame(rafId);
+    timeNum.textContent = '00:00';
+    updateRing(1, 1);
+    iconPlay.style.display  = '';
+    iconPause.style.display = 'none';
+    btnLap.style.display    = '';
+    btnReset.style.display  = '';
+    card.classList.add('done');
+    setTimeout(() => card.classList.remove('done'), 2000);
+
+    // Звуковой сигнал через AudioContext
+    try {
+      const ctx = new AudioContext();
+      [0, 200, 400].forEach(delay => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.value = 880;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.4, ctx.currentTime + delay/1000);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay/1000 + 0.4);
+        osc.start(ctx.currentTime + delay/1000);
+        osc.stop(ctx.currentTime + delay/1000 + 0.45);
+      });
+    } catch(e) {}
+  }
+
+  // ── Countdown input sync ───────────────────────────────────
+  ['inpH','inpM','inpS'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', () => {
+      if (!running && accumulated === 0) {
+        timeNum.textContent = getCountdownDisplay();
+      }
+    });
+  });
+
+  // ── Init ───────────────────────────────────────────────────
+  updateRing(0, 1);
+</script>
+</body>
+</html>
